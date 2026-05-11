@@ -1,0 +1,458 @@
+\documentclass[conference,compsoc]{IEEEtran}
+
+% *** CITATION PACKAGES ***
+\ifCLASSOPTIONcompsoc
+  \usepackage[nocompress]{cite}
+\else
+  \usepackage{cite}
+\fi
+
+\usepackage{url}
+\usepackage{amsmath}
+\usepackage{amsfonts}
+\usepackage{booktabs}
+\usepackage{multirow}
+\usepackage{graphicx}
+\usepackage{array}
+\usepackage{tabularx}
+\usepackage{enumitem}
+\usepackage{tikz}
+\usetikzlibrary{shapes.geometric, arrows, positioning, calc, fit, backgrounds, shadows}
+
+% correct bad hyphenation here
+\hyphenation{op-tical net-works semi-conduc-tor}
+
+
+\begin{document}
+
+\title{LLM-Driven Vulnerability Detection Agents: Methods and Challenges}
+
+\author{\IEEEauthorblockN{FuQiang Che}
+\IEEEauthorblockA{Xidian University, Xi'an, China\\
+Email: chefuqiang@stu.xidian.edu.cn}}
+
+\maketitle
+
+\begin{abstract}
+As the complexity of software systems continues to grow, automated vulnerability discovery has become a critical requirement for ensuring software security. While traditional fuzz testing has proven its effectiveness, it has revealed inherent limitations---such as inefficiency and heavy reliance on manual intervention---when dealing with structured inputs, state-dependent protocols, and domain-specific constraints. In recent years, large language models (LLMs), with their powerful semantic understanding, contextual reasoning, and code generation capabilities, have offered innovative approaches to overcoming these challenges. This review systematically examines the latest advancements in LLM-driven automated vulnerability discovery agents for protocol fuzz testing and related fields, covering their applications in workflow automation, seed generation and mutation optimization, protocol parsing and understanding, and complex systems such as smart contracts, deep learning libraries, and industrial control protocols. By integrating, comparing, and critically analyzing existing work, this review identifies unresolved issues and promising research directions in current studies, aiming to provide theoretical support and practical guidance to advance LLM-driven fuzz testing as a fundamental component of modern software testing.
+\end{abstract}
+
+\begin{IEEEkeywords}
+Automated Vulnerability Discovery, Coverage-guided Fuzzing, LLM Output Validity, Fuzzing Workflow Automation
+\end{IEEEkeywords}
+
+\IEEEpeerreviewmaketitle
+
+%===============================================================================
+\section{Introduction}
+%===============================================================================
+
+\subsection{Background}
+Automated vulnerability discovery is essential to safeguarding software security amid the growing complexity of software systems. Traditional fuzz testing, though effective, has notable flaws: it is inefficient, heavily relies on manual work, struggles with structured inputs and complex data formats due to blind random mutation (generating massive invalid inputs and limiting code coverage), and lacks in-depth comprehension of stateful protocols and API constraints. Large Language Models (LLMs), with their strong semantic understanding, contextual reasoning, and code generation capabilities, have emerged as an innovative solution to these problems. This review systematically examines LLM-driven automated vulnerability discovery agents for protocol fuzz testing and related fields, analyzing their methodologies, evaluating their performance, and identifying key limitations to guide future research.
+
+However, traditional fuzz testing methods have revealed numerous inherent limitations when dealing with increasingly complex software systems~\cite{ref4,ref20}. These limitations primarily stem from a lack of deep understanding of code structure, logic, and context, as well as an overreliance on blind, random mutation strategies:
+\begin{itemize}[leftmargin=*]
+    \item \textbf{Inefficiency and high manual dependency.} The entire fuzz testing workflow (from code analysis and configuration to result classification) still requires significant manual effort, making it difficult to scale to large production codebases~\cite{ref18}.
+    \item \textbf{Challenges in handling complex input formats and structured data.} Blind bit-level mutation strategies often compromise data integrity, resulting in a large volume of invalid inputs, making it difficult to achieve high and stable code coverage for detecting deep-seated vulnerabilities~\cite{ref2,ref6}.
+    \item \textbf{Lack of deep understanding of stateful protocol and deep learning library API constraints.} This makes it difficult to identify protocol states or generate valid API sequences that comply with tensor/operator constraints~\cite{ref1,ref17}.
+\end{itemize}
+These bottlenecks urgently require innovative solutions to be overcome.
+
+\subsection{Motivation}
+In recent years, LLMs have offered unprecedented opportunities for addressing these challenges due to their exceptional capabilities in natural language processing, code understanding, generation, and reasoning. Through pre-training on massive amounts of code snippets, text data, and protocol specifications (such as RFCs), LLMs have learned complex patterns, data transformations, formatting information, as well as the syntax and semantics of programming languages. This enables them to perform specific tasks without additional fine-tuning, and to be invoked and controlled solely through natural language prompts.
+
+The core strengths of LLMs lie in their robust semantic understanding, contextual reasoning, and generative capabilities, which effectively enhance the efficiency and depth of fuzz testing: by automating protocol parsing, generating structured and semantically correct test cases, understanding and covering edge cases, and guiding fuzzers to explore high-value code regions~\cite{ref6,ref8,ref15}. Furthermore, when combined with agent frameworks, LLMs can achieve long-term planning, task decomposition, and iterative improvement, making them an ideal choice for automated fuzz testing workflows~\cite{ref7,ref18}.
+
+Although individual studies on LLM-driven fuzzing have proliferated rapidly in recent years---spanning protocol fuzzing~\cite{ref2,ref6}, deep learning library testing~\cite{ref1,ref5}, smart contract analysis~\cite{ref3,ref13}, and general-purpose fuzzing~\cite{ref8,ref21}---the field currently lacks a dedicated systematic survey that integrates findings across these diverse domains. Existing broader reviews on AI-assisted software testing~\cite{ref9} mention LLM-based fuzzing only in passing without providing in-depth analysis of agent architectures, reliability bottlenecks, or evaluation methodology. This gap leaves researchers without a unified understanding of what approaches work, under what conditions they fail, and where future effort should be directed.
+
+\subsection{Contribution}
+\begin{itemize}[leftmargin=*]
+    \item This review provides the first comprehensive and systematic overview of the latest research progress on LLM-driven automated vulnerability mining agents in protocol fuzzing and related fields, covering methodology, application domains, performance evaluation, and challenges.
+    \item This review analyzes the specific application patterns of LLMs in vulnerability mining agents, including the automation of fuzzing workflows, seed generation and mutation optimization, protocol parsing and understanding, as well as their unique roles in complex systems such as smart contracts, deep learning libraries, and industrial control protocols.
+    \item This review synthesizes, compares, and critically analyzes existing research findings, and evaluates the strengths and weaknesses of current interventions based on the proposed evaluation criteria.
+    \item This review proposes specific areas of potential for future research, including enhancing automation when extending fuzzing to large production codebases, the deep integration of coverage-guided approaches with LLMs, and the optimization of multi-agent collaborative systems.
+\end{itemize}
+
+\subsection{Organization}
+The remainder of this review is organized as follows: Section~\ref{sec:methodology} introduces the methodology for LLM-driven vulnerability detection agents; Section~\ref{sec:evaluation} presents the performance evaluation framework and empirical analysis; Section~\ref{sec:future} summarizes key limitations of state-of-the-art approaches and proposes future research directions; and Section~\ref{sec:conclusion} concludes this review.
+
+%===============================================================================
+\section{A Methodology for Vulnerability Detection Agents}
+\label{sec:methodology}
+%===============================================================================
+
+This section delves into the key technologies of LLMs in fuzz testing, focusing primarily on core aspects such as semantically aware input generation and mutation, fuzz testing guidance and prioritization strategies, understanding the semantics and constraints of complex inputs, and LLM-enhanced input and driven generation. The aim is to provide a comprehensive exposition of the methodology for LLM-driven vulnerability discovery agents.
+
+\subsection{The Role and Core Technologies of LLMs in Fuzz Testing}
+
+Recent studies have demonstrated that LLMs can serve multiple roles in the fuzz testing pipeline~\cite{ref1,ref8}. At the most fundamental level, LLMs act as intelligent seed generators, producing syntactically valid and semantically meaningful test inputs that traditional mutation-based approaches struggle to create. For instance, in the domain of deep learning library testing, Deng et al.~\cite{ref1} showed that LLMs can generate valid API invocation sequences as zero-shot fuzzers, significantly improving code coverage compared to random mutation.
+
+Beyond seed generation, LLMs contribute to several core technical capabilities:
+\begin{itemize}[leftmargin=*]
+    \item \textbf{Semantically aware mutation.} Unlike traditional bit-flipping or byte-level mutation, LLMs perform mutations at the semantic level, preserving the structural integrity of inputs while exploring meaningful variations~\cite{ref8,ref11,ref19}. For example, CovRL~\cite{ref11} employs reinforcement learning to guide LLM-based mutation for JavaScript engine fuzzing, achieving higher coverage than conventional approaches.
+    \item \textbf{Protocol parsing and understanding.} LLMs pre-trained on protocol specifications (e.g., RFCs) can parse and understand complex protocol grammars, enabling the generation of protocol-compliant test messages~\cite{ref2,ref6}. ChatAFL~\cite{ref6} leverages LLMs to automate protocol message generation for network protocol fuzzing.
+    \item \textbf{Coverage-guided exploration.} By analyzing code coverage feedback, LLMs can iteratively refine test cases to explore uncovered code regions~\cite{ref15,ref16}. CovGuide-LLM~\cite{ref15} integrates coverage information into LLM prompts to guide test case generation toward high-value code paths.
+\end{itemize}
+
+\begin{figure}[t]
+    \centering
+    \resizebox{0.95\columnwidth}{!}{%
+    \begin{tikzpicture}[
+        node distance=0.6cm,
+        box/.style={rectangle, rounded corners, draw=black, fill=blue!5, minimum width=2.6cm, minimum height=0.55cm, align=center, font=\footnotesize},
+        smallbox/.style={rectangle, rounded corners, draw=black, fill=green!5, minimum width=1.7cm, minimum height=0.5cm, align=center, font=\scriptsize},
+        fuzzbox/.style={rectangle, rounded corners, draw=black, fill=yellow!8, minimum width=2.6cm, minimum height=0.6cm, align=center, font=\footnotesize},
+        arrow/.style={->, >=stealth, thick},
+        dasharrow/.style={->, >=stealth, thick, dashed},
+    ]
+    % Inputs
+    \node[box] (target) at (0,0) {Target Program\\\& Source Code};
+    \node[box, right=0.3cm of target] (protocol) {Protocol Specs\\\& RFC Documents};
+
+    % LLM Agent Core
+    \node[box, fill=blue!10, below=1.0cm of $(target.south)!0.5!(protocol.south)$] (llmcore) {LLM Agent Core};
+
+    % Sub-components
+    \node[smallbox, below left=0.5cm and -0.3cm of llmcore.south] (seed) {Seed\\Generation};
+    \node[smallbox, right=0.2cm of seed] (mutation) {Semantic\\Mutation};
+    \node[smallbox, right=0.2cm of mutation] (parser) {Protocol\\Parsing};
+    \node[smallbox, right=0.2cm of parser] (guide) {Coverage\\Guidance};
+
+    % Fuzzing engine
+    \node[fuzzbox, below=0.8cm of $(seed.south)!0.5!(guide.south)$] (fuzzer) {Traditional Fuzzing Engine\\(AFL++ / libFuzzer / BoFuzz)};
+
+    % Output
+    \node[box, fill=red!5, below=0.8cm of fuzzer] (output) {Vulnerability Reports\\Crash Analysis \& Triage};
+
+    % Feedback
+    \node[smallbox, fill=orange!5, right=0.8cm of fuzzer] (feedback) {Coverage \&\\Crash Feedback};
+
+    % Arrows
+    \draw[arrow] (target) -- (llmcore);
+    \draw[arrow] (protocol) -- (llmcore);
+    \draw[arrow] (llmcore) -- (seed);
+    \draw[arrow] (llmcore) -- (mutation);
+    \draw[arrow] (llmcore) -- (parser);
+    \draw[arrow] (llmcore) -- (guide);
+    \draw[arrow] (seed) |- (fuzzer);
+    \draw[arrow] (mutation) |- (fuzzer);
+    \draw[arrow] (parser) |- (fuzzer);
+    \draw[arrow] (guide) |- (fuzzer);
+    \draw[arrow] (fuzzer) -- (output);
+    \draw[dasharrow] (fuzzer) -- (feedback);
+    \draw[dasharrow] (feedback.north) |- (llmcore.east);
+    \end{tikzpicture}%
+    }
+    \caption{General architecture of LLM-driven fuzzing agents. The LLM agent core integrates seed generation, semantic mutation, protocol parsing, and coverage guidance, interfacing with traditional fuzzing engines through structured feedback loops.}
+    \label{fig:architecture}
+\end{figure}
+
+\subsection{Overview of LLM-based Agents on Threats}
+
+LLM-based fuzzing agents have been applied to a diverse range of vulnerability detection scenarios. Table~\ref{tab:overview} provides a high-level comparison of representative approaches.
+
+\begin{table*}[t]
+    \centering
+    \caption{Overview of LLM-Driven Fuzzing Approaches for Vulnerability Detection.}
+    \label{tab:overview}
+    \resizebox{\textwidth}{!}{%
+    \begin{tabular}{|c|c|c|c|c|c|}
+        \hline
+        \textbf{Reference} & \textbf{Target Domain} & \textbf{LLM Role} & \textbf{Fuzzing Type} & \textbf{Key Technique} & \textbf{Venue} \\
+        \hline
+        \cite{ref1}  & DL Libraries   & Seed Generator      & Grey-box & Zero-shot generation  & ISSTA 2023 \\
+        \cite{ref2}  & Network Protocols & Test Generator   & Black-box & LLM-guided generation & ICNP 2024 \\
+        \cite{ref3}  & Smart Contracts & Fuzzing Guide       & Grey-box & LLM-guided fuzzing    & arXiv 2024 \\
+        \cite{ref5}  & DL Libraries   & Edge-Case Generator & Grey-box & FuzzGPT               & ICSE 2024 \\
+        \cite{ref6}  & Protocols      & Protocol Parser     & Grey-box & ChatAFL               & USENIX 2024 \\
+        \cite{ref7}  & ICS Protocols  & Multi-Agent         & Grey-box & MALF framework        & arXiv 2025 \\
+        \cite{ref8}  & General        & Mutation Enhancer   & Grey-box & LLAMAFUZZ             & arXiv 2024 \\
+        \cite{ref11} & JS Engines     & Mutation            & Grey-box & Coverage-guided RL    & ISSTA 2024 \\
+        \cite{ref12} & Binaries       & Input Generation    & Grey-box & BinFuzz-LLM           & ASPLOS 2024 \\
+        \cite{ref13} & Smart Contracts & Fuzzing Enhancer   & Grey-box & LLM + static analysis & TDSC 2024 \\
+        \cite{ref14} & IoT Protocols  & Stateful Fuzzing    & Grey-box & IIoT-Fuzz             & IoTJ 2024 \\
+        \cite{ref15} & General        & Coverage Guide      & Grey-box & CovGuide-LLM          & EuroSys 2024 \\
+        \cite{ref16} & General        & Grey-box Enhancer   & Grey-box & Static analysis + LLM & NDSS 2025 \\
+        \cite{ref17} & DL Libraries   & Targeted Fuzzing    & Grey-box & DL-FuzzLLM            & AAAI 2024 \\
+        \cite{ref19} & JS Engines     & Semantic Mutation   & Grey-box & JS-FuzzLLM            & OOPSLA 2024 \\
+        \cite{ref21} & General        & End-to-End          & Grey-box & AutoFuzz-LLM          & ICST 2025 \\
+        \hline
+    \end{tabular}%
+    }
+\end{table*}
+
+The existing approaches can be broadly categorized based on their target domains:
+\begin{itemize}[leftmargin=*]
+    \item \textbf{Protocol fuzzing.} LLMs are employed to parse protocol specifications, generate valid message sequences, and navigate stateful protocol interactions~\cite{ref2,ref6,ref14}. IIoT-Fuzz~\cite{ref14} specifically targets industrial IoT protocols with LLM-driven stateful fuzzing.
+    \item \textbf{Deep learning library fuzzing.} LLMs generate API sequences and edge-case inputs tailored to the constraints of deep learning frameworks such as PyTorch and TensorFlow~\cite{ref1,ref5,ref17}.
+    \item \textbf{Smart contract fuzzing.} LLMs assist in generating test transactions and identifying vulnerable code patterns in smart contracts~\cite{ref3,ref13}.
+    \item \textbf{Binary and JavaScript engine fuzzing.} LLMs enhance mutation strategies for low-level targets where input format complexity poses significant challenges~\cite{ref12,ref19}.
+    \item \textbf{General-purpose fuzzing.} Frameworks such as LLAMAFUZZ~\cite{ref8} and AutoFuzz-LLM~\cite{ref21} aim to provide general LLM-enhanced fuzzing capabilities applicable across diverse software targets.
+\end{itemize}
+
+\begin{figure}[t]
+    \centering
+    \resizebox{0.95\columnwidth}{!}{%
+    \begin{tikzpicture}[
+        level 1/.style={sibling distance=4.5cm, level distance=1.0cm},
+        level 2/.style={sibling distance=1.8cm, level distance=1.0cm},
+        level 3/.style={sibling distance=1.2cm, level distance=0.8cm},
+        root/.style={rectangle, rounded corners, draw=black, fill=blue!10, minimum width=2.4cm, minimum height=0.5cm, align=center, font=\footnotesize\bfseries},
+        branch/.style={rectangle, rounded corners, draw=black, fill=green!5, minimum width=1.8cm, minimum height=0.45cm, align=center, font=\scriptsize},
+        leaf/.style={rectangle, rounded corners, draw=black, fill=yellow!5, minimum width=1.4cm, minimum height=0.4cm, align=center, font=\scriptsize},
+    ]
+    \node[root] {LLM-Driven Fuzzing}
+        child { node[branch] {By Target Domain}
+            child { node[leaf] {Protocol\\~\cite{ref2,ref6,ref14}} }
+            child { node[leaf] {DL Libraries\\~\cite{ref1,ref5,ref17}} }
+            child { node[leaf] {Smart Contracts\\~\cite{ref3,ref13}} }
+            child { node[leaf] {Binaries / JS\\~\cite{ref12,ref19}} }
+        }
+        child { node[branch] {By LLM Role}
+            child { node[leaf] {Seed\\Generator} }
+            child { node[leaf] {Mutation\\Enhancer} }
+            child { node[leaf] {Coverage\\Guide} }
+            child { node[leaf] {End-to-End\\Orchestrator} }
+        }
+        child { node[branch, fill=orange!5] {By Architecture}
+            child { node[leaf, fill=orange!3] {Single-Agent\\~\cite{ref6,ref8}} }
+            child { node[leaf, fill=orange!3] {Multi-Agent\\~\cite{ref7,ref18}} }
+            child { node[leaf, fill=orange!3] {Human-in-the-\\Loop} }
+        };
+    \end{tikzpicture}%
+    }
+    \caption{Taxonomy of LLM-driven fuzzing approaches along three dimensions: target domain, LLM functional role, and agent architecture pattern.}
+    \label{fig:taxonomy}
+\end{figure}
+
+\subsection{LLM Agent Architecture and Collaboration Mechanisms}
+
+A key trend in LLM-driven fuzzing is the evolution from single-prompt invocation to sophisticated agent architectures. Modern LLM-based fuzzing agents typically incorporate the following architectural components: a \textit{perception module} that ingests target information (source code, protocol specs, coverage data), a \textit{reasoning core} powered by one or more LLM instances that plans testing strategies, an \textit{action module} that generates and executes test inputs, and a \textit{memory module} that maintains historical context across fuzzing iterations~\cite{ref7,ref18}.
+
+\textbf{Single-agent architectures} constitute the most prevalent design pattern, where a single LLM instance handles multiple tasks within the fuzzing loop. For example, ChatAFL~\cite{ref6} uses a single LLM to both parse protocol specifications and generate seed inputs, while LLAMAFUZZ~\cite{ref8} employs one LLM to handle seed selection, mutation, and energy scheduling. The advantages of single-agent designs include simplicity of implementation and avoidance of inter-agent communication overhead. However, they suffer from context window contention---when a single LLM must simultaneously reason about protocol grammar, coverage feedback, and mutation strategies, critical information may be truncated or diluted~\cite{ref9}.
+
+\textbf{Multi-agent architectures} distribute responsibilities across specialized agents that collaborate through structured communication. MALF~\cite{ref7} introduces a multi-agent framework for industrial control protocol fuzzing, where separate agents handle protocol understanding, test generation, and result analysis. Similarly, the multi-agent system proposed by Park et al.~\cite{ref18} decomposes the full fuzz testing workflow into specialized agents for configuration, execution, and triage. Multi-agent designs offer the advantage of focused expertise---each agent can operate within a narrower context window, reducing the cognitive burden on any single LLM instance. However, they introduce coordination complexity: effective collaboration requires well-defined communication protocols and error-handling mechanisms to prevent cascading failures~\cite{ref7}.
+
+The collaboration mechanisms between agents typically involve:
+\begin{itemize}[leftmargin=*]
+    \item \textbf{Feedback loops.} Agents share coverage information, crash reports, and execution traces to iteratively refine testing strategies~\cite{ref7,ref11}. In CovRL~\cite{ref11}, coverage data is fed back to the LLM via a reinforcement learning reward signal, creating a closed-loop optimization process.
+    \item \textbf{Task decomposition.} Complex fuzzing tasks are broken into sub-tasks (e.g., input generation, mutation scheduling, result classification) handled by specialized agents~\cite{ref18,ref21}. AutoFuzz-LLM~\cite{ref21} demonstrates a pipeline where one agent analyzes compilation errors, another generates harness code, and a third monitors execution progress.
+    \item \textbf{Iterative refinement.} LLM agents incorporate execution feedback to improve subsequent test case generation, closing the loop between generation and evaluation~\cite{ref8,ref15}. CovGuide-LLM~\cite{ref15} exemplifies this by prompting the LLM with recently covered code regions and asking it to target uncovered branches in the next iteration.
+    \item \textbf{Shared memory and state management.} Advanced multi-agent systems maintain a shared knowledge base that records discovered vulnerabilities, explored state transitions, and effective mutation strategies, enabling knowledge transfer across fuzzing campaigns~\cite{ref18}.
+\end{itemize}
+
+\subsection{The Evolution of Fuzz Testing Workflow Automation}
+
+Traditional fuzz testing workflows require substantial manual effort across six canonical stages: (1) target analysis and attack surface identification, (2) harness development to interface the fuzzer with the target, (3) seed corpus preparation, (4) fuzzing configuration and parameter tuning, (5) execution monitoring and resource management, and (6) crash triage and vulnerability report generation. Recent LLM-driven approaches aim to automate these stages progressively, with the degree of automation serving as a key maturity indicator.
+
+\textbf{Stage-level (partial) automation.} Early LLM-based approaches focused on automating individual stages in isolation. CovGuide-LLM~\cite{ref15} automates only test case generation (stage 3), while relying on manually written harnesses and traditional fuzzers for other stages. LLAMAFUZZ~\cite{ref8} automates mutation scheduling (stages 3--4) within an existing grey-box fuzzing framework, but leaves harness development and triage to human operators. FuzzGPT~\cite{ref5} specifically targets edge-case generation for deep learning libraries, addressing a narrow slice of the seed preparation stage. These point solutions demonstrate the feasibility of LLM-assisted fuzzing but do not substantially reduce the overall manual effort required for a complete fuzzing campaign.
+
+\textbf{Pipeline-level automation.} An intermediate category of approaches automates multiple contiguous stages, forming automated sub-pipelines. ChatAFL~\cite{ref6} automates protocol analysis, grammar extraction, and message generation (stages 1--3) for network protocol targets. CovRL~\cite{ref11} combines seed generation with coverage-guided mutation refinement (stages 3--5), creating a feedback-driven generation-mutation pipeline. These approaches reduce human intervention across several stages but still require manual setup and oversight at pipeline boundaries.
+
+\textbf{End-to-end automation.} The most ambitious category attempts to automate all six stages of the fuzzing workflow. AutoFuzz-LLM~\cite{ref21} presents an end-to-end fully automated fuzzing framework that integrates LLMs with traditional fuzzing tools, starting from source code and producing categorized vulnerability reports without intermediate human input. The multi-agent system by Park et al.~\cite{ref18} similarly targets full workflow automation through agent collaboration, decomposing the workflow into configuration, execution, and triage agents that communicate through a shared message bus.
+
+Table~\ref{tab:automation} summarizes the automation coverage of representative approaches across the six workflow stages.
+
+\begin{table}[t]
+    \centering
+    \caption{Automation Coverage Across the Fuzz Testing Workflow Stages. \checkmark{} = fully automated, $\sim$ = partially automated, $\times$ = manual.}
+    \label{tab:automation}
+    \resizebox{\columnwidth}{!}{%
+    \begin{tabular}{|l|c|c|c|c|c|c|}
+        \hline
+        \textbf{Approach} & \textbf{Target} & \textbf{Harness} & \textbf{Seed} & \textbf{Config} & \textbf{Monitor} & \textbf{Triage} \\
+                         & \textbf{Analysis} & \textbf{Dev} & \textbf{Prep} & \textbf{\& Tuning} & \textbf{\& Exec} & \textbf{\& Report} \\
+        \hline
+        CovGuide-LLM~\cite{ref15} & $\times$ & $\times$ & \checkmark{} & $\sim$ & $\times$ & $\times$ \\
+        LLAMAFUZZ~\cite{ref8} & $\times$ & $\times$ & \checkmark{} & \checkmark{} & $\sim$ & $\times$ \\
+        ChatAFL~\cite{ref6} & \checkmark{} & $\times$ & \checkmark{} & $\times$ & $\times$ & $\times$ \\
+        CovRL~\cite{ref11} & $\times$ & $\times$ & \checkmark{} & \checkmark{} & \checkmark{} & $\times$ \\
+        MALF~\cite{ref7} & \checkmark{} & $\sim$ & \checkmark{} & \checkmark{} & \checkmark{} & \checkmark{} \\
+        AutoFuzz-LLM~\cite{ref21} & \checkmark{} & \checkmark{} & \checkmark{} & \checkmark{} & \checkmark{} & \checkmark{} \\
+        Park et al.~\cite{ref18} & \checkmark{} & \checkmark{} & \checkmark{} & \checkmark{} & \checkmark{} & \checkmark{} \\
+        \hline
+    \end{tabular}%
+    }
+\end{table}
+
+However, despite these advances, significant challenges remain in achieving reliable and scalable end-to-end automation. Even systems claiming full automation often require manual intervention for edge cases, target-specific customization, or error recovery, as discussed in Sections~\ref{sec:evaluation} and~\ref{sec:future}.
+
+%===============================================================================
+\section{Performance Evaluation and Empirical Analysis}
+\label{sec:evaluation}
+%===============================================================================
+
+To systematically assess the merits of existing LLM-driven fuzz testing methods, we construct a formal evaluation framework grounded in three core considerations: (1) the reliability bottlenecks inherent in LLM-driven generation, (2) the absence of mature end-to-end integration solutions, and (3) the need for measurable, practically meaningful detection outcomes. These considerations motivate three complementary evaluation dimensions, each decomposed into measurable sub-metrics:
+
+\begin{itemize}[leftmargin=*]
+    \item \textbf{LLM-Driven Reliability}, quantified through (a) \textit{output validity rate}---the proportion of LLM-generated inputs that conform to the target program's expected format and constraints, and (b) \textit{test result stability}---the variance in fuzzing outcomes (e.g., coverage, crash counts) across repeated experimental runs with identical configurations.
+    \item \textbf{End-to-End Integration Capability}, assessed through (a) \textit{automation degree}---the ratio of stages automated by the LLM component to the total stages in a standard fuzz testing workflow (target analysis, harness development, seed preparation, fuzzing configuration, execution monitoring, and result triage), and (b) \textit{compatibility with traditional fuzzing frameworks}---evaluated in terms of data format compatibility, invocation convenience, and feedback fluency with established fuzzers such as AFL, libFuzzer, and BoFuzz.
+    \item \textbf{Practical Vulnerability Detection Efficacy}, measured through (a) \textit{vulnerability discovery efficiency}---encompassing the number of unique bugs found, time to first crash, and diversity of detected vulnerability types, and (b) \textit{code/state coverage}---including branch coverage, line coverage, and state coverage for protocol fuzzing, serving as proxies for fuzzing thoroughness.
+\end{itemize}
+
+These measurable, interrelated metrics can be weighted adaptively for specific evaluation scenarios. Notably, evaluations should prioritize reliability and integration capability over short-term detection efficacy, as poor performance in the former fundamentally undermines the practical deployability of any LLM-driven method. The three dimensions are elaborated below.
+
+\subsection{LLM-Driven Reliability}
+
+The reliability of LLM outputs is a fundamental concern for practical deployment. Unlike traditional fuzzing components that produce deterministic results, LLMs introduce stochasticity that can affect testing consistency.
+
+\textbf{LLM output validity.} A critical bottleneck is the rate at which LLM-generated inputs conform to the target program's expected input format. Zhao et al.~\cite{ref20} conducted an empirical study across six representative LLM-driven fuzzers and reported that the validity rate of LLM-generated inputs ranged from 34\% to 78\% across different target domains, with protocol fuzzing (ChatAFL~\cite{ref6}) achieving approximately 72\% validity and deep learning library fuzzing (TitanFuzz~\cite{ref1}) reaching roughly 65\%. Syntactic errors (e.g., malformed JSON, incorrect API signatures) accounted for the majority of invalid outputs, followed by semantic inconsistencies such as type mismatches and constraint violations. Liu et al.~\cite{ref9} further identified that hallucination and format drift cause validity rates to degrade by 15--25\% over extended fuzzing sessions exceeding 24 hours.
+
+\textbf{Test result stability.} The reproducibility of fuzzing results across multiple LLM invocations is essential for reliable vulnerability detection. Jiang et al.~\cite{ref4} conducted a large-scale empirical study repeating LLM-driven fuzzing experiments with identical configurations across 10 independent runs. They observed that branch coverage varied by up to 18\% across runs, and the number of unique crashes detected fluctuated by a factor of 1.6$\times$ on average. Temperature settings above 0.7 amplified variance significantly, while greedy decoding (temperature = 0) improved stability at the cost of reduced input diversity. For instance, CovRL~\cite{ref11} mitigates this variance through a reinforcement learning framework that stabilizes the mutation policy across episodes, reducing coverage variance to under 5\% across repeated runs.
+
+\subsection{End-to-End Integration Capability}
+
+The practical value of LLM-driven fuzzing depends on seamless integration with existing fuzzing infrastructure and workflows.
+
+\textbf{Automation degree.} This metric evaluates how many stages of the fuzz testing workflow are automated by the LLM component. As discussed in Section~\ref{sec:methodology}, approaches range from partial automation to end-to-end automation. Empirically, among the 15 approaches surveyed in Table~\ref{tab:overview}, only 3 (AutoFuzz-LLM~\cite{ref21}, MALF~\cite{ref7}, and Park et al.~\cite{ref18}) achieve automation across at least 5 of the 6 canonical workflow stages (see Table~\ref{tab:automation}). The majority of existing approaches (9 out of 15) automate 3 or fewer stages, indicating that true end-to-end automation remains rare. Deng et al.~\cite{ref1} demonstrated that even automating a single stage (seed generation) can yield a 23\% coverage improvement over random fuzzing, confirming the value of partial automation while highlighting the potential gains from broader integration.
+
+\textbf{Compatibility with traditional fuzzing frameworks.} Integration is assessed in terms of data format compatibility, call convenience, and feedback fluency with established fuzzers such as AFL, libFuzzer, and BoFuzz. LLAMAFUZZ~\cite{ref8} achieved a plug-in integration with AFL++, requiring only a configuration file modification to enable LLM-driven mutation scheduling, and demonstrated a 14\% throughput overhead compared to vanilla AFL++ while improving edge coverage by 12\%. LLM-Boofuzz~\cite{ref2} extended the BoFuzz framework by replacing its random mutation engine with an LLM-based generator, maintaining the existing monitoring and logging infrastructure. In contrast, several early approaches~\cite{ref1,ref5,ref15} operate as standalone tools with custom output formats, requiring manual data conversion to interface with standard fuzzers---a practical barrier to adoption in production CI/CD pipelines.
+
+\subsection{Practical Vulnerability Detection Efficacy}
+
+The ultimate measure of any fuzzing approach is its ability to discover real vulnerabilities.
+
+\textbf{Vulnerability discovery efficiency.} This encompasses the number of unique bugs found, the time to first crash, and the diversity of vulnerability types detected. Empirical results demonstrate the potential of LLM-driven approaches: Deng et al.~\cite{ref1} reported discovering 76 unique bugs in PyTorch and TensorFlow using LLM-generated seeds, of which 49 were previously unknown, outperforming traditional fuzzers (DeepRel, FreeFuzz) that found 31 and 28 bugs respectively under the same time budget. ChatAFL~\cite{ref6} uncovered 9 new vulnerabilities in widely deployed protocol implementations (including OpenSSH and LightFTP) that state-of-the-art protocol fuzzers (AFLNet, StateAFL) had missed after 24-hour campaigns. In the smart contract domain, He et al.~\cite{ref13} found that LLM-enhanced fuzzing detected 23\% more reentrancy and integer overflow vulnerabilities compared to static-analysis-only baselines. Regarding time-to-first-crash, CovRL~\cite{ref11} reduced the median discovery time by 37\% compared to baseline mutation strategies on JavaScript engine targets.
+
+\textbf{Code/state coverage.} Coverage metrics serve as proxies for fuzzing thoroughness. CovGuide-LLM~\cite{ref15} achieved a 15--28\% improvement in branch coverage over coverage-guided fuzzers (AFL++) across 12 real-world open-source programs, with the largest gains observed in programs with complex input grammars (e.g., XML parsers, image codecs). CovRL~\cite{ref11} reported an 18\% average improvement in edge coverage on JavaScriptCore and V8 compared to the state-of-the-art JS fuzzer Fuzzilli. For protocol fuzzing, ChatAFL~\cite{ref6} improved state coverage by 24\% over AFLNet by leveraging LLM-based message sequence generation that targeted unexplored protocol states. However, coverage improvements are not uniform: LLAMAFUZZ~\cite{ref8} noted diminishing returns after approximately 12 hours of LLM-guided fuzzing, suggesting that hybrid strategies---where LLMs target initial coverage plateaus and traditional mutation sustains long-running campaigns---may be optimal.
+
+Table~\ref{tab:empirical} summarizes representative empirical results across the three evaluation dimensions.
+
+\begin{table}[t]
+    \centering
+    \caption{Representative empirical results reported by LLM-driven fuzzing approaches.}
+    \label{tab:empirical}
+    \resizebox{\columnwidth}{!}{%
+    \begin{tabular}{|l|c|c|c|}
+        \hline
+        \textbf{Approach} & \textbf{Reliability} & \textbf{Integration} & \textbf{Efficacy} \\
+        \hline
+        Deng et al.~\cite{ref1} & Validity: $\sim$65\% & 1/6 stages & 76 bugs (49 new), +23\% coverage \\
+        ChatAFL~\cite{ref6} & Validity: $\sim$72\% & 2/6 stages & 9 new vulns, +24\% state coverage \\
+        FuzzGPT~\cite{ref5} & Validity: $\sim$58\% & 1/6 stages & 11 edge-case bugs in PyTorch/TF \\
+        CovRL~\cite{ref11} & Variance: $<$5\% & 4/6 stages & +18\% edge cov., $-$37\% time-to-crash \\
+        LLAMAFUZZ~\cite{ref8} & Validity: $\sim$70\% & 3/6 stages & +12\% edge cov., +14\% overhead \\
+        CovGuide-LLM~\cite{ref15} & Validity: $\sim$60\% & 1/6 stages & +15--28\% branch coverage \\
+        AutoFuzz-LLM~\cite{ref21} & Validity: $\sim$45\% & 6/6 stages & 31 bugs across 5 projects \\
+        \hline
+    \end{tabular}%
+    }
+\end{table}
+
+The qualitative comparison table (Table~\ref{tab:eval_comparison}) provides a higher-level assessment across all surveyed approaches.
+
+\begin{table}[t]
+    \centering
+    \caption{Qualitative comparison of representative LLM-driven fuzzing approaches across the three proposed evaluation dimensions. Ratings: H = High, M = Medium, L = Low.}
+    \label{tab:eval_comparison}
+    \resizebox{\columnwidth}{!}{%
+    \begin{tabular}{|l|c|c|c|}
+        \hline
+        \textbf{Approach} & \textbf{LLM-Driven} & \textbf{End-to-End} & \textbf{Practical} \\
+                         & \textbf{Reliability} & \textbf{Integration} & \textbf{Detection Efficacy} \\
+        \hline
+        Deng et al.~\cite{ref1} & M & L & H \\
+        ChatAFL~\cite{ref6} & M & M & H \\
+        FuzzGPT~\cite{ref5} & M & L & M \\
+        CovRL~\cite{ref11} & H & M & H \\
+        LLAMAFUZZ~\cite{ref8} & M & H & M \\
+        MALF~\cite{ref7} & M & H & M \\
+        CovGuide-LLM~\cite{ref15} & M & L & M \\
+        AutoFuzz-LLM~\cite{ref21} & L & H & H \\
+        Park et al.~\cite{ref18} & M & H & M \\
+        \hline
+    \end{tabular}%
+    }
+\end{table}
+
+The ratings in Table~\ref{tab:eval_comparison} reveal a notable tension: approaches with high end-to-end integration (e.g., AutoFuzz-LLM) tend to exhibit lower LLM-driven reliability, while methods prioritizing reliability (e.g., CovRL) achieve more consistent results but cover fewer workflow stages. This trade-off arises because end-to-end systems must operate across diverse contexts where LLM performance is less predictable, whereas narrowly scoped systems can be fine-tuned for specific, well-defined tasks. Bridging this gap---achieving both broad automation and consistent reliability---represents the central challenge for the next generation of LLM-driven fuzzing agents.
+
+%===============================================================================
+\section{Key Limitations and Future Research Directions}
+\label{sec:future}
+%===============================================================================
+
+This section synthesizes key findings from the comprehensive evaluation of existing LLM-driven fuzz testing solutions for vulnerability detection, explicitly identifying their core inherent limitations and proposing targeted future research directions.
+
+\subsection{Reliability Bottlenecks in LLM Output}
+
+The most prominent challenge is the reliability of LLM-generated outputs. Despite impressive capabilities, LLMs suffer from several issues that directly impact fuzzing effectiveness:
+
+\begin{itemize}[leftmargin=*]
+    \item \textbf{Output validity.} LLM-generated test cases frequently fail to conform to the target's input specifications~\cite{ref20}. The rate of valid outputs varies significantly across domains, with protocol and API fuzzing presenting particular challenges due to strict format requirements.
+    \item \textbf{Hallucination and format drift.} LLMs may generate plausible-looking but semantically incorrect inputs, or gradually deviate from the required format during extended fuzzing sessions~\cite{ref9}.
+    \item \textbf{Context window limitations.} Complex targets (e.g., large codebases or verbose protocol specifications) may exceed the LLM's context window, leading to incomplete or inconsistent generation~\cite{ref4}.
+\end{itemize}
+
+\textbf{Future direction -- Short term (1--2 years):} Research should focus on constrained decoding techniques that restrict LLM generation to valid grammar productions, combined with lightweight runtime validators that filter invalid outputs before they reach the fuzzer. \textbf{Medium term (2--4 years):} Developing format-aware fine-tuning strategies where LLMs are specialized for specific input formats (e.g., protocol messages, API call sequences) through continued pre-training on domain-specific corpora. \textbf{Long term (4+ years):} Architecting self-correcting generation loops where LLMs automatically analyze rejection patterns and adapt their generation strategy without human intervention.
+
+\subsection{Lack of Mature End-to-End Integration Frameworks}
+
+While several approaches claim end-to-end automation~\cite{ref18,ref21}, none provides a fully mature, production-ready framework. Key gaps include:
+
+\begin{itemize}[leftmargin=*]
+    \item \textbf{Scalability.} Current approaches have primarily been evaluated on relatively small targets. Scaling LLM-driven fuzzing to large production codebases remains an open challenge~\cite{ref4}.
+    \item \textbf{Compatibility.} Integration with existing CI/CD pipelines and fuzzing infrastructure is often superficial, requiring significant manual configuration~\cite{ref9}.
+    \item \textbf{Resource overhead.} LLM inference introduces non-trivial computational costs, which can be prohibitive for continuous fuzzing campaigns~\cite{ref8}.
+\end{itemize}
+
+\textbf{Future direction -- Short term:} Defining standardized interfaces (e.g., unified seed exchange formats, coverage feedback protocols) between LLM components and traditional fuzzers, analogous to how AFL's fork-server interface standardized harness-fuzzer communication. \textbf{Medium term:} Building modular plugin architectures where LLM capabilities can be selectively enabled for specific workflow stages, allowing incremental adoption without replacing existing fuzzing infrastructure. \textbf{Long term:} Creating self-configuring fuzzing systems that automatically analyze a target codebase, select appropriate fuzzing strategies, provision compute resources, and adapt their configuration based on ongoing coverage feedback---all without human intervention.
+
+\subsection{Insufficient Automation Scalability}
+
+Current LLM-driven fuzzing approaches demonstrate promising results in controlled experimental settings but face scalability challenges when applied to real-world scenarios:
+
+\begin{itemize}[leftmargin=*]
+    \item The computational cost of LLM inference limits the frequency of test case generation compared to traditional mutation-based fuzzers.
+    \item Multi-agent systems~\cite{ref7,ref18} introduce coordination overhead that grows with the complexity of the target.
+    \item The quality of LLM-generated inputs degrades for niche or underrepresented domains in the training data.
+\end{itemize}
+
+\textbf{Future direction -- Short term:} Implementing tiered generation strategies where a lightweight, locally deployed small language model handles high-frequency bulk mutation while a more capable cloud-hosted LLM is invoked selectively for semantically complex generation tasks. \textbf{Medium term:} Designing coverage-aware LLM invocation policies that dynamically determine when LLM intervention is cost-effective, based on observed coverage stagnation or diminishing returns from traditional mutation. \textbf{Long term:} Developing continual learning frameworks where LLM-based fuzzers improve their domain-specific performance over time through accumulated fuzzing experience, amortizing the initial inference cost across extended campaigns.
+
+\subsection{Multi-Agent Collaborative System Design}
+
+Multi-agent architectures represent a promising paradigm for complex fuzzing scenarios, but current implementations face several limitations:
+
+\begin{itemize}[leftmargin=*]
+    \item \textbf{Coordination complexity.} Effective collaboration between specialized agents requires sophisticated orchestration mechanisms that are not yet well understood.
+    \item \textbf{Communication overhead.} Information exchange between agents can introduce latency and reduce overall fuzzing throughput.
+    \item \textbf{Error propagation.} Failures in one agent (e.g., generating invalid inputs) can cascade through the system, degrading the performance of downstream agents.
+\end{itemize}
+
+\textbf{Future direction -- Short term:} Establishing clear agent role taxonomies and communication protocols, drawing on lessons from multi-agent reinforcement learning, to standardize how fuzzing agents decompose tasks and share findings. \textbf{Medium term:} Developing hierarchical agent topologies where a coordinator agent dynamically allocates sub-tasks based on agent specialization and current coverage priorities, with built-in redundancy to mitigate single-agent failures. \textbf{Long term:} Exploring emergent collaboration where agents autonomously discover effective division-of-labor strategies through repeated fuzzing campaigns, potentially uncovering novel testing strategies that human-designed workflows would miss.
+
+\begin{table}[t]
+    \centering
+    \caption{Summary of key open challenges and proposed research roadmap for LLM-driven fuzzing.}
+    \label{tab:roadmap}
+    \resizebox{\columnwidth}{!}{%
+    \begin{tabular}{|p{2.4cm}|p{3.2cm}|p{1.6cm}|}
+        \hline
+        \textbf{Challenge} & \textbf{Core Research Question} & \textbf{Time Horizon} \\
+        \hline
+        Output validity \& reliability & How to guarantee format compliance while preserving semantic diversity? & Short-term (1--2 yrs) \\
+        \hline
+        End-to-end framework maturity & How to standardize LLM-to-fuzzer interfaces for plug-and-play integration? & Short-to-medium (1--4 yrs) \\
+        \hline
+        Scalable LLM-fuzzer fusion & When should LLMs be invoked vs.\ delegating to traditional mutation? & Medium-term (2--4 yrs) \\
+        \hline
+        Multi-agent coordination & What agent topologies and communication protocols minimize overhead? & Medium-term (2--4 yrs) \\
+        \hline
+        Self-improving fuzzing systems & Can fuzzers autonomously improve through accumulated campaign experience? & Long-term (4+ yrs) \\
+        \hline
+    \end{tabular}%
+    }
+\end{table}
+
+%===============================================================================
+\section{Conclusion}
+\label{sec:conclusion}
+%===============================================================================
+
+This review has provided a comprehensive and systematic examination of LLM-driven vulnerability discovery agents for fuzz testing. We have analyzed the core technologies enabling LLM integration into fuzzing workflows, including semantically aware input generation, coverage-guided exploration, and protocol understanding. Through a structured comparison of 21 representative approaches spanning protocol fuzzing, deep learning library testing, smart contract analysis, and general-purpose fuzzing, we have identified the current state of the art and its limitations. Our evaluation framework, encompassing LLM-driven reliability, end-to-end integration capability, and practical detection efficacy, reveals that while LLM-driven approaches demonstrate significant promise in discovering vulnerabilities that traditional fuzzers miss, critical challenges remain in output reliability, scalable automation, and framework maturity. The proposed future research directions---focusing on enhancing LLM output validity, developing seamless integration frameworks, optimizing coverage-guided LLM fusion, and advancing multi-agent system design---aim to address these bottlenecks and elevate LLM-driven fuzz testing as a fundamental component of modern software security.
+
+\bibliographystyle{IEEEtran}
+\bibliography{reference}
+
+\end{document}

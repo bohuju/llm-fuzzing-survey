@@ -1,0 +1,35 @@
+# LaTeX build artifacts
+*.aux
+*.bbl
+*.blg
+*.log
+*.out
+*.toc
+*.lof
+*.lot
+*.fls
+*.fdb_latexmk
+*.synctex.gz
+*.synctex\(busy\)
+*.nav
+*.snm
+*.run.xml
+*.pygtex
+*.pygstyle
+*.bcf
+*.xdv
+
+# PDF output (uncomment to track PDF in git)
+# *.pdf
+
+# Backup files
+*~
+*.bak
+*.backup
+
+# OS files
+.DS_Store
+Thumbs.db
+
+# Editor
+.vscode/settings.json
